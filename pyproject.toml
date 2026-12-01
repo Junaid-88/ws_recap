@@ -1,0 +1,12 @@
+[project]
+name = "ws-recap"
+version = "0.1.0"
+description = "Spotify Wrapped-style group chat analytics and recap generator for WhatsApp exports"
+requires-python = ">=3.11"
+dependencies = [
+    "emoji>=2.14.0",
+    "weasyprint>=63.0",
+]
+
+[tool.uv]
+package = false
