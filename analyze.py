@@ -13,6 +13,7 @@ import json
 import math
 import re
 import statistics
+import sys
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
@@ -23,6 +24,16 @@ import emoji
 
 # Default output filename
 DEFAULT_OUTPUT_JSON = "recap_data.json"
+
+
+def ensure_utf8_stdio() -> None:
+    """Prevent UnicodeEncodeError on Windows cp1252 terminals when printing emojis/arrows."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(encoding="utf-8", errors="replace")
+            except Exception:
+                pass
 
 
 def find_default_chat_file() -> Path:
@@ -2273,6 +2284,7 @@ def list_members(chat_path: Path, start_str: str, end_str: str | None, aliases: 
 
 
 def main() -> None:
+    ensure_utf8_stdio()
     parser = argparse.ArgumentParser(description="Year-agnostic WhatsApp group chat Wrapped analyzer.")
     parser.add_argument("--input", "-i", default=None, help="Path to WhatsApp .txt export (auto-detected if omitted)")
     parser.add_argument("--name", default=None, help="Custom group display name (inferred from filename if omitted)")

@@ -19,6 +19,7 @@ from typing import Any
 from analyze import (
     STOPWORDS,
     clean_text_for_words,
+    ensure_utf8_stdio,
     find_default_chat_file,
     load_aliases,
     month_label,
@@ -186,6 +187,7 @@ def build_digests(
 
 
 def main() -> None:
+    ensure_utf8_stdio()
     parser = argparse.ArgumentParser(description="Extract compact monthly message digests per member.")
     parser.add_argument("--input", "-i", default=None, help="WhatsApp .txt export path (auto-detected if omitted)")
     parser.add_argument("--aliases", default=None, help="Optional JSON file mapping raw sender names/numbers -> display names")

@@ -15,6 +15,7 @@ from pathlib import Path
 
 from analyze import (
     analyze,
+    ensure_utf8_stdio,
     find_default_chat_file,
     list_members,
     load_aliases,
@@ -24,6 +25,7 @@ from generate_recap import generate
 
 
 def main() -> None:
+    ensure_utf8_stdio()
     parser = argparse.ArgumentParser(description="Run year-agnostic WhatsApp Wrapped analysis & recap build.")
     parser.add_argument("--input", "-i", default=None, help="WhatsApp .txt export path (auto-detected if omitted)")
     parser.add_argument("--name", default=None, help="Custom group display name (inferred from filename if omitted)")
@@ -36,6 +38,7 @@ def main() -> None:
     parser.add_argument("--json", default=None, help="Output JSON data path")
     parser.add_argument("--html", default=None, help="Output interactive HTML path")
     parser.add_argument("--pdf", default=None, help="Output PDF deck path")
+    parser.add_argument("--no-pdf", action="store_true", help="Skip WeasyPrint PDF rendering (writes interactive + print-ready HTML only)")
     args = parser.parse_args()
 
     chat_path = Path(args.input) if args.input else find_default_chat_file()
@@ -69,13 +72,21 @@ def main() -> None:
     print(f"      Saved {json_path} ({json_path.stat().st_size / 1024:.1f} KB)")
 
     print("[2/2] Generating interactive HTML & multi-page PDF deck...")
-    generate(input_json=json_path, output_html=html_path, output_pdf=pdf_path)
+    pdf_result = generate(
+        input_json=json_path,
+        output_html=html_path,
+        output_pdf=pdf_path,
+        skip_pdf=args.no_pdf,
+    )
     print("Done! Outputs ready:")
     print(f"  - Group:  {data['meta']['group_name']}")
     print(f"  - Period: {data['meta']['period_label']}")
     print(f"  - Data:   {json_path}")
     print(f"  - HTML:   {html_path}")
-    print(f"  - PDF:    {pdf_path}")
+    if pdf_result is not None:
+        print(f"  - PDF:    {pdf_result}")
+    else:
+        print(f"  - Print:  {pdf_path.with_name(f'{pdf_path.stem}_print.html')} (open in browser → Ctrl+P → Save as PDF)")
 
 
 if __name__ == "__main__":

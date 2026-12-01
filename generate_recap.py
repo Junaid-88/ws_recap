@@ -6,10 +6,9 @@ from __future__ import annotations
 import argparse
 import html
 import json
+import sys
 from pathlib import Path
 from typing import Any
-
-import weasyprint
 
 DEFAULT_INPUT_JSON = "recap_data.json"
 DEFAULT_OUTPUT_HTML = "chat_wrapped.html"
@@ -1085,7 +1084,7 @@ def build_pdf_html(data: dict[str, Any]) -> str:
   body {{
     background: #08090E;
     color: #F8FAFC;
-    font-family: "IBM Plex Sans", "Noto Sans", "Noto Color Emoji", sans-serif;
+    font-family: "IBM Plex Sans", "Segoe UI", "Noto Sans", "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }}
@@ -2267,7 +2266,7 @@ def build_interactive_html(data: dict[str, Any]) -> str:
   body {{
     background: var(--bg);
     color: var(--text);
-    font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Color Emoji", sans-serif;
+    font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
     min-height: 100vh;
     overflow-x: hidden;
   }}
@@ -3044,12 +3043,23 @@ renderExplorer();
 """
 
 
+def _ensure_utf8_stdio() -> None:
+    """Prevent UnicodeEncodeError on Windows cp1252 terminals."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(encoding="utf-8", errors="replace")
+            except Exception:
+                pass
+
+
 def generate(
     input_json: Path,
     output_html: Path,
     output_pdf: Path,
     save_print_html: bool = False,
-) -> None:
+    skip_pdf: bool = False,
+) -> Path | None:
     data = json.loads(input_json.read_text(encoding="utf-8"))
 
     # 1. Interactive HTML Web Experience
@@ -3059,20 +3069,44 @@ def generate(
 
     # 2. Dedicated Print Poster HTML -> Multi-Page PDF via WeasyPrint
     pdf_html = build_pdf_html(data)
-    if save_print_html:
-        Path("print_deck.html").write_text(pdf_html, encoding="utf-8")
+    print_html_path = output_pdf.with_name(f"{output_pdf.stem}_print.html")
+    if save_print_html or skip_pdf:
+        print_html_path.write_text(pdf_html, encoding="utf-8")
+        print(f"Wrote print-ready HTML: {print_html_path} ({print_html_path.stat().st_size / 1024:.1f} KB)")
+
+    if skip_pdf:
+        print("Skipped WeasyPrint PDF rendering (--no-pdf). Open the print-ready HTML in Chrome/Edge → Ctrl+P → Save as PDF.")
+        return None
+
+    try:
+        import weasyprint
+    except (ImportError, OSError) as exc:
+        if not print_html_path.exists():
+            print_html_path.write_text(pdf_html, encoding="utf-8")
+        print(
+            f"\n[!] Could not load WeasyPrint PDF engine ({exc}).\n"
+            f"    Interactive HTML is ready at: {output_html}\n"
+            f"    Print-ready A4 deck saved to: {print_html_path}\n"
+            f"    Tip: Open {print_html_path.name} in Chrome/Edge and press Ctrl+P → Save as PDF (enable Background Graphics),\n"
+            f"         or install GTK3 / run via WSL2 for direct WeasyPrint PDF generation (see README.md).\n",
+            file=sys.stderr,
+        )
+        return None
 
     print(f"Rendering high-res PDF deck to {output_pdf} via WeasyPrint...")
     weasyprint.HTML(string=pdf_html).write_pdf(str(output_pdf))
     print(f"Wrote PDF deck: {output_pdf} ({output_pdf.stat().st_size / 1024:.1f} KB)")
+    return output_pdf
 
 
 def main() -> None:
+    _ensure_utf8_stdio()
     parser = argparse.ArgumentParser(description="Generate interactive HTML & PDF Wrapped recap.")
     parser.add_argument("--input", "-i", default=DEFAULT_INPUT_JSON, help="Input recap_data.json")
     parser.add_argument("--html", default=DEFAULT_OUTPUT_HTML, help="Output interactive HTML file")
     parser.add_argument("--pdf", default=DEFAULT_OUTPUT_PDF, help="Output PDF deck file")
-    parser.add_argument("--debug-print-html", action="store_true", help="Also save print_deck.html")
+    parser.add_argument("--no-pdf", action="store_true", help="Skip WeasyPrint PDF rendering and write print-ready HTML instead")
+    parser.add_argument("--debug-print-html", action="store_true", help="Also save <pdf_stem>_print.html")
     args = parser.parse_args()
 
     generate(
@@ -3080,6 +3114,7 @@ def main() -> None:
         output_html=Path(args.html),
         output_pdf=Path(args.pdf),
         save_print_html=args.debug_print_html,
+        skip_pdf=args.no_pdf,
     )
 
 

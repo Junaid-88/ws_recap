@@ -33,8 +33,8 @@ Everything runs **100% locally and offline**—your private chat history never l
 ## Prerequisites
 
 - **Python 3.11+** and **[uv](https://docs.astral.sh/uv/)**
-- **WeasyPrint system libraries** (for PDF rendering):
-  - **Ubuntu / Debian:**
+- **WeasyPrint system libraries** (for direct PDF rendering):
+  - **Ubuntu / Debian / Windows WSL2 (Recommended on Windows):**
     ```bash
     sudo apt install libpango-1.0-0 libpangocairo-1.0-0 libcairo2 libgdk-pixbuf-2.0-0 fonts-noto-color-emoji
     ```
@@ -46,6 +46,11 @@ Everything runs **100% locally and offline**—your private chat history never l
     ```bash
     sudo pacman -S pango cairo gdk-pixbuf2 noto-fonts-emoji
     ```
+  - **Windows (Native PowerShell — no WSL):**
+    - Install `uv`: `winget install astral-sh.uv` (or see [uv install docs](https://docs.astral.sh/uv/getting-started/installation/)).
+    - **Option A (Zero native DLL setup — easiest):** Run with `--no-pdf` (or run normally and let it fall back automatically). It generates the full **interactive HTML** plus a **print-ready A4 HTML deck** (`*_print.html`) that you can open in Edge/Chrome and press `Ctrl+P` → **Save as PDF** (with *Background graphics* enabled).
+    - **Option B (Direct WeasyPrint PDF):** Install GTK3 via [MSYS2](https://www.msys2.org/) (`pacman -S mingw-w64-x86_64-pango`) and add `C:\msys64\mingw64\bin` to your `PATH` (see [WeasyPrint Windows docs](https://doc.courtbouillon.org/weasyprint/stable/first_steps.html#windows)).
+    - **Option C (WSL2 — Recommended):** Install Ubuntu on WSL2, run the Ubuntu `apt` command above, pass your Windows path like `--input "/mnt/c/Users/<You>/Downloads/WhatsApp Chat with My Group.txt"`, and run `explorer.exe .` to open the generated PDF & HTML straight in Windows.
 
 ---
 
@@ -115,6 +120,7 @@ uv run python main.py --year 2026 --aliases aliases.json
 | `--list-members` | Print all auto-extracted member names & message counts and exit | `--list-members` |
 | `--min-msgs` | Minimum messages for a member to appear in leaderboards (default `50`) | `--min-msgs 100` |
 | `--json` / `--html` / `--pdf` | Custom output file paths | `--pdf wrapped.pdf` |
+| `--no-pdf` | Skip WeasyPrint PDF rendering; writes interactive HTML + print-ready `*_print.html` (handy on native Windows without GTK3) | `--no-pdf` |
 
 Running `main.py` produces:
 - `recap_data_<year>.json` — Full structured analytics payload
